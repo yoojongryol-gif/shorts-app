@@ -29,7 +29,7 @@ const doneKey = d => 'shorts.done.' + d;
 const getDone = d => { try { return JSON.parse(localStorage.getItem(doneKey(d)) || '{}'); } catch (e) { return {}; } };
 const setDone = (d, o) => { try { localStorage.setItem(doneKey(d), JSON.stringify(o)); } catch (e) { } };
 
-function toast(t) { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(() => e.remove(), 2200); }
+function toast(t) { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(() => e.remove(), 6000); }
 
 /* ---- Firebase (로그인 모드에서만 로드) ---- */
 async function loadFB() {
@@ -130,8 +130,12 @@ function renderEpisode() {
   if (blobs) {
     const files = (vid ? [vid] : slides).map(b => b.file);
     document.getElementById('sh').onclick = async () => {
-      try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files }); return; } } catch (e) { if (e && e.name === 'AbortError') return; toast('공유 오류: ' + (e && e.name || '알 수 없음')); return; } /* 12-14: 파일+text 같이 보내면 iOS에서 인스타·틱톡이 파일을 못 받음 → 파일만. 캡션은 복사 버튼 */
-      saveAll(files); toast('이 기기는 바로 공유가 안 돼요. 파일로 저장했어요');
+      /* 12-14 v3: 아이폰 진단용 — 단계별 결과를 화면에 표시 */
+      const kb = Math.round(files.reduce((a, f) => a + f.size, 0) / 1024);
+      if (!navigator.share) { toast('[v3] 이 브라우저는 공유 기능이 없어요(사파리로 열어 주세요). 저장으로 대신해요'); saveAll(files); return; }
+      let ok = false; try { ok = !!(navigator.canShare && navigator.canShare({ files })); } catch (e) { toast('[v3] canShare 오류: ' + e.name); }
+      if (!ok) { toast(`[v3] 파일 공유 불가 판정(파일 ${files.length}개, ${kb}KB, 형식 ${files[0] && files[0].type}). 저장으로 대신해요`); saveAll(files); return; }
+      try { await navigator.share({ files }); } catch (e) { if (e && e.name === 'AbortError') return; toast('[v3] 공유 오류: ' + (e && (e.name + ' ' + (e.message || '')) || '알 수 없음')); }
     };
     document.getElementById('dl').onclick = () => saveAll(files);
   }
