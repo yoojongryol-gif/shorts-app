@@ -130,7 +130,7 @@ function renderEpisode() {
   if (blobs) {
     const files = (vid ? [vid] : slides).map(b => b.file);
     document.getElementById('sh').onclick = async () => {
-      try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, text: ep.caption }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+      try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files }); return; } } catch (e) { if (e && e.name === 'AbortError') return; toast('공유 오류: ' + (e && e.name || '알 수 없음')); return; } /* 12-14: 파일+text 같이 보내면 iOS에서 인스타·틱톡이 파일을 못 받음 → 파일만. 캡션은 복사 버튼 */
       saveAll(files); toast('이 기기는 바로 공유가 안 돼요. 파일로 저장했어요');
     };
     document.getElementById('dl').onclick = () => saveAll(files);
