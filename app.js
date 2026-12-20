@@ -21,7 +21,7 @@ const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); retu
 const TODAY = Q.get('today') || ymd(new Date());
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let date = /^\d{4}-\d\d-\d\d$/.test(Q.get('date') || '') ? Q.get('date') : TODAY;
-let ep = null, blobs = null, slideIdx = 0, token = 0, user = null, FB = null;
+let ep = null, blobs = null, slideIdx = 0, mode = 'slide', token = 0, user = null, FB = null;
 const objUrls = [];
 
 /* ---- 업로드 완료 체크: 지금은 localStorage. TODO(서버 저장): 클라이언트 쓰기가 막혀 있어 규칙/함수 추가 후 이 두 함수만 교체 ---- */
@@ -111,18 +111,24 @@ function renderEmpty(kind) {
   bindNav();
 }
 function renderEpisode() {
-  const done = getDone(date), vid = blobs && blobs.find(b => b.kind === 'video'), slides = blobs ? blobs.filter(b => b.kind === 'slide') : [];
+  const done = getDone(date), vidB = blobs && blobs.find(b => b.kind === 'video'), slides = blobs ? blobs.filter(b => b.kind === 'slide') : [];
+  /* 12-20: 영상·슬라이드가 둘 다 있으면 고르게 함(기본=슬라이드) — 사장님 "공유가 되도록, 슬라이드 형식" */
+  const both = !!vidB && slides.length > 0;
+  if (blobs) { if (!slides.length) mode = 'video'; else if (!vidB) mode = 'slide'; }
+  const vid = mode === 'video' ? vidB : null;
   const label = vid ? '영상 공유' : '슬라이드 공유', n = vid ? 1 : slides.length;
+  const seg = both ? `<div class="seg" role="tablist"><button class="${mode === 'slide' ? 'on' : ''}" data-m="slide" role="tab" aria-selected="${mode === 'slide'}">슬라이드 ${slides.length}장</button><button class="${mode === 'video' ? 'on' : ''}" data-m="video" role="tab" aria-selected="${mode === 'video'}">영상</button></div>` : '';
   const media = !blobs ? `<div class="media" style="aspect-ratio:9/16;max-height:60dvh;display:grid;place-items:center;color:#aaa;font-size:14px">불러오는 중…</div>`
     : vid ? `<div class="media"><video src="${vid.url}" controls playsinline preload="metadata"></video></div>`
     : `<div class="car"><div class="track" id="track">${slides.map((s, i) => `<img src="${s.url}" alt="슬라이드 ${i + 1}">`).join('')}</div><div class="dots" id="dots"></div></div>`;
-  $app.innerHTML = `${topbar()}<div class="scroll"><span class="chip">${esc(ep.series)}</span><h1>${esc(ep.title)}</h1>${media}
+  $app.innerHTML = `${topbar()}<div class="scroll"><span class="chip">${esc(ep.series)}</span><h1>${esc(ep.title)}</h1>${seg}${media}
   <div class="sec"><h2>캡션</h2><div class="cap">${esc(ep.caption)}</div><button class="btn wide" id="cp">${I.copy}캡션 복사</button></div>
   <div class="sec"><h2>올린 곳 체크</h2><div class="checks">${C.platforms.map(p => `<button class="chk${done[p.id] ? ' on' : ''}" data-p="${p.id}" aria-pressed="${!!done[p.id]}"><span class="box">${I.check}</span>${p.name}</button>`).join('')}</div>
   <div class="note">${I.info}<span>${esc(C.tiktokNote)}</span></div></div></div>
   <div class="bar"><div><button class="btn pri" id="sh" ${blobs ? '' : 'disabled'}>${I.share}${blobs ? label + (n > 1 ? ` (${n}장)` : '') : '파일 준비 중…'}</button>
   <div class="row"><button class="btn" id="dl" ${blobs ? '' : 'disabled'}>${I.dl}저장</button></div></div></div>`;
   bindNav();
+  document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { if (mode !== b.dataset.m) { mode = b.dataset.m; slideIdx = 0; renderEpisode(); } });
   document.getElementById('cp').onclick = async () => { try { await navigator.clipboard.writeText(ep.caption); toast('캡션을 복사했어요'); } catch (e) { const t = document.createElement('textarea'); t.value = ep.caption; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); toast('캡션을 복사했어요'); } catch (x) { toast('복사하지 못했어요'); } t.remove(); } };
   document.querySelectorAll('.chk').forEach(b => b.onclick = () => { const o = getDone(date); o[b.dataset.p] = !o[b.dataset.p]; setDone(date, o); b.classList.toggle('on', !!o[b.dataset.p]); b.setAttribute('aria-pressed', !!o[b.dataset.p]); });
   const tr = document.getElementById('track');
@@ -143,7 +149,7 @@ function renderEpisode() {
 function saveAll(files) { files.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = `${date}_${f.name}`; document.body.appendChild(a); a.click(); a.remove(); }, i * 250)); }
 
 async function render() {
-  const tk = ++token; blobs = null; slideIdx = 0; objUrls.splice(0).forEach(u => URL.revokeObjectURL(u));
+  const tk = ++token; blobs = null; slideIdx = 0; mode = 'slide'; objUrls.splice(0).forEach(u => URL.revokeObjectURL(u));
   $app.innerHTML = `${topbar()}<div class="empty"><p>불러오는 중…</p></div>`; bindNav();
   let e;
   try { e = await fetchEpisode(date); } catch (x) { if (tk !== token) return; $app.innerHTML = `${topbar()}<div class="empty"><h1>불러오지 못했어요</h1><p>${esc(errMsg(x))}</p><button class="btn pri" id="rt">다시 시도</button></div>`; bindNav(); document.getElementById('rt').onclick = render; return; }

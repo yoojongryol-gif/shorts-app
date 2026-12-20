@@ -59,3 +59,7 @@ input:focus{outline:2px solid var(--acc);outline-offset:1px}
 .err{color:var(--acc);font-size:14px;min-height:20px}
 .toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;max-width:88vw;z-index:9}
 .demo{position:fixed;top:calc(env(safe-area-inset-top) + 0px);left:50%;transform:translateX(-50%);font-size:13px;background:var(--acc);color:var(--acc-ink);padding:0 9px;border-radius:0 0 8px 8px;z-index:5}
+
+.seg{display:flex;gap:4px;padding:4px;margin:0 0 12px;background:rgba(60,40,20,.07);border-radius:999px}
+.seg button{flex:1;border:0;background:transparent;padding:9px 0;border-radius:999px;font:inherit;font-size:14px;font-weight:600;color:inherit;opacity:.6;cursor:pointer}
+.seg button.on{background:#fff;opacity:1;box-shadow:0 1px 4px rgba(60,40,20,.15)}
