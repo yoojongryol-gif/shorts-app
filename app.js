@@ -146,7 +146,36 @@ function renderEpisode() {
     document.getElementById('dl').onclick = () => saveAll(files);
   }
 }
-function saveAll(files) { files.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = `${date}_${f.name}`; document.body.appendChild(a); a.click(); a.remove(); }, i * 250)); }
+/* 2026-12-21: 슬라이드를 한 번에 받도록 ZIP(무압축) 한 파일로 저장 */
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(buf) { let c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function saveAll(files) {
+  if (files.length === 1) { const a = document.createElement('a'); a.href = URL.createObjectURL(files[0]); a.download = `${date}_${files[0].name}`; document.body.appendChild(a); a.click(); a.remove(); return; }
+  toast('한 파일로 묶는 중…');
+  const enc = new TextEncoder(), chunks = [], central = []; let offset = 0;
+  for (const f of files) {
+    const data = new Uint8Array(await f.arrayBuffer()), name = enc.encode(`${date}_${f.name}`), crc = crc32(data);
+    const head = new DataView(new ArrayBuffer(30));
+    head.setUint32(0, 0x04034b50, true); head.setUint16(4, 20, true); head.setUint16(6, 0x0800, true);
+    head.setUint32(14, crc, true); head.setUint32(18, data.length, true); head.setUint32(22, data.length, true);
+    head.setUint16(26, name.length, true);
+    chunks.push(new Uint8Array(head.buffer), name, data);
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true);
+    cen.setUint32(16, crc, true); cen.setUint32(20, data.length, true); cen.setUint32(24, data.length, true);
+    cen.setUint16(28, name.length, true); cen.setUint32(42, offset, true);
+    central.push(new Uint8Array(cen.buffer), name);
+    offset += 30 + name.length + data.length;
+  }
+  const cenSize = central.reduce((a, c) => a + c.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cenSize, true); end.setUint32(16, offset, true);
+  const blob = new Blob([...chunks, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${date}_slides.zip`;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast(`${files.length}장을 한 파일로 저장했어요`);
+}
 
 async function render() {
   const tk = ++token; blobs = null; slideIdx = 0; mode = 'slide'; objUrls.splice(0).forEach(u => URL.revokeObjectURL(u));
