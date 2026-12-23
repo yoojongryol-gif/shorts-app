@@ -46,8 +46,10 @@ const errMsg = e => { const c = (e && e.code) || ''; if (/invalid-credential|wro
 async function fetchEpisode(d) {
   if (DEMO) return demoEpisode(d);
   const { F, db } = await loadFB();
-  const snap = await F.getDoc(F.doc(db, C.collection, `${C.ownerId}_${d}`));
-  return snap.exists() ? snap.data() : null;
+  /* 12-23: 없는 문서를 직접 열면 규칙이 '권한 없음'으로 답함 → 내 편만 조건으로 찾아 빈 날은 '올릴 편이 없어요'로 */
+  const snap = await F.getDocs(F.query(F.collection(db, C.collection), F.where('owner_uid', '==', user.uid), F.where('date', '==', d)));
+  const hit = snap.docs.find(x => x.id === `${C.ownerId}_${d}`);
+  return hit ? hit.data() : null;
 }
 const DEMOS = { '2026-12-14': { series: '그때 우리', title: '그 사람의 번호를 아직 외우고 있다면', status: 'ready', slides: 8 }, '2026-12-13': { series: '오늘의 한 줄 #2', title: '공자가 말한 내 스승, 누구였을까?', status: 'ready', video: true }, '2026-12-12': { series: '오늘의 한 줄', title: '오늘 편은 그림 한도 때문에 대기 중', status: 'quota_wait' } };
 async function demoEpisode(d) {
